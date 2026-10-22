@@ -1,4 +1,4 @@
-import { AdBreak } from '../components/Ads';
+import { AdBreak, SideRails } from '../components/Ads';
 import { AuthCard } from '../components/AuthCard';
 import { Footer } from '../components/Footer';
 import { Icon, type IconName } from '../components/Icon';
@@ -153,6 +153,8 @@ export function Landing({ onLogoTap }: { onLogoTap: () => void }) {
           </div>
         </section>
       </main>
+
+      <SideRails />
 
       <Footer />
     </>

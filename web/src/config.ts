@@ -20,4 +20,7 @@ export const ADSENSE_SLOT = read(import.meta.env.VITE_ADSENSE_SLOT);
 /** The app's Google Play page, once it's published; null shows "coming soon". */
 export const PLAY_STORE_URL = read(import.meta.env.VITE_PLAY_STORE_URL);
 
+/** Adsterra's Smartlink, for the footer's "Sponsored" link. */
+export const SPONSORED_URL = 'https://arwf.org/4/81cf9ad497f8179bf7deaf4dd5e27454';
+
 export const CONTACT_EMAIL = 'gauravt9431@gmail.com';

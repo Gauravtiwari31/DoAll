@@ -569,6 +569,28 @@ main {
   min-width: 0;
 }
 
+.ad-frame {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+  border: 0;
+}
+
+.ad-rail {
+  position: fixed;
+  top: 96px;
+  z-index: 1;
+  width: 160px;
+}
+
+.ad-rail-left {
+  left: 16px;
+}
+
+.ad-rail-right {
+  right: 16px;
+}
+
 .ad-label {
   font-family: var(--mono);
   font-size: 11px;

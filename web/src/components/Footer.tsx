@@ -1,4 +1,4 @@
-import { ACCOUNT_DELETION_URL, APP_PRIVACY_URL, CONTACT_EMAIL } from '../config';
+import { ACCOUNT_DELETION_URL, APP_PRIVACY_URL, CONTACT_EMAIL, SPONSORED_URL } from '../config';
 
 export function Footer() {
   return (
@@ -13,6 +13,9 @@ export function Footer() {
           Delete account
         </a>
         <a href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
+        <a href={SPONSORED_URL} target="_blank" rel="sponsored noopener noreferrer">
+          Sponsored
+        </a>
       </nav>
     </footer>
   );

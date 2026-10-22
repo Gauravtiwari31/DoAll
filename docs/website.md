@@ -7,7 +7,7 @@
 | **Accounts** | The app's: email and password, or Google. Same email = same tasks. |
 | **Sync** | The app's protocol. Tasks are kept in the browser (localStorage) and synced on open, a moment after each change, every minute while the tab is visible, and when the connection comes back. Last change wins. |
 | **Shared code** | Repeat rules, time zones, smart order and validation are imported from `mobile/src` (alias `@app`), so the site and the app can't disagree about them. |
-| **Ads** | Google AdSense, only when configured, with "Don't want to see ads? Get the app" under each ad. |
+| **Ads** | Adsterra (always on: popunder and social bar in `web/index.html`, banners and the native banner in `web/src/components/Ads.tsx`, the Smartlink as the footer's "Sponsored" link) and Google AdSense when configured, with "Don't want to see ads? Get the app" under each ad break. |
 | **Secret** | Focus mode (see [below](#the-secret-feature)). |
 
 ## Run it locally
