@@ -189,6 +189,12 @@ export class AuthService {
     const tokenHash = sha256(refreshToken);
     const current = user.sessions.find((s) => s.tokenHash === tokenHash);
     if (!current) {
+      const revokedAt = user.sessionsRevokedAt?.getTime();
+      if (revokedAt !== undefined && payload.iat !== undefined && payload.iat * 1000 <= revokedAt) {
+        // Signed out by a password change or reset, not stolen: the sessions
+        // issued since (like the device that changed the password) stay.
+        throw new UnauthorizedException('Session expired, please sign in again');
+      }
       // Valid signature but unknown token => it was already rotated or revoked.
       this.logger.warn(`Refresh token reuse detected for user ${user.id}; revoking all sessions`);
       await this.users.replaceSessions(user.id as string, []);

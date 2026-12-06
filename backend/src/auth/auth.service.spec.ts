@@ -196,6 +196,29 @@ describe('AuthService', () => {
     expect(savedSessions).toEqual([]);
   });
 
+  it('turns away tokens from before a password change without revoking newer sessions', async () => {
+    users.findByEmailWithSecrets.mockResolvedValue(makeUser() as never);
+    const { tokens: tablet } = await service.login({
+      email: 'ada@example.com',
+      password: 'secret123',
+    });
+    const phoneSessions = [
+      { tokenHash: 'phone', expiresAt: new Date(Date.now() + 60_000), createdAt: new Date() },
+    ];
+    savedSessions = phoneSessions;
+    users.findByIdWithSecrets.mockResolvedValue(
+      makeUser({
+        sessions: phoneSessions,
+        sessionsRevokedAt: new Date(Date.now() + 1000),
+      }) as never,
+    );
+
+    await expect(service.refresh(tablet.refreshToken)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    expect(savedSessions).toBe(phoneSessions);
+  });
+
   it('caps the number of concurrent sessions', async () => {
     let sessions: RefreshSession[] = [];
     for (let i = 0; i < 7; i++) {

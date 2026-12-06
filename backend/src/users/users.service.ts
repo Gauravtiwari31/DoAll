@@ -83,7 +83,7 @@ export class UsersService {
       .updateOne(
         { _id: userId },
         {
-          $set: { passwordHash, sessions: [] },
+          $set: { passwordHash, sessions: [], sessionsRevokedAt: new Date() },
           $unset: { resetTokenHash: 1, resetTokenExpiresAt: 1 },
         },
       )
@@ -100,7 +100,7 @@ export class UsersService {
 
   /** Includes the password hash and sessions, which are excluded from normal queries. */
   findByIdWithSecrets(id: string): Promise<UserDocument | null> {
-    return this.userModel.findById(id).select('+passwordHash +sessions').exec();
+    return this.userModel.findById(id).select('+passwordHash +sessions +sessionsRevokedAt').exec();
   }
 
   /** Cheap existence check by id (no document is loaded). */
@@ -161,7 +161,12 @@ export class UsersService {
       .updateOne(
         { _id: userId, resetTokenHash: tokenHash },
         {
-          $set: { passwordHash, sessions: [], emailVerified: true },
+          $set: {
+            passwordHash,
+            sessions: [],
+            sessionsRevokedAt: new Date(),
+            emailVerified: true,
+          },
           $unset: {
             resetTokenHash: 1,
             resetTokenExpiresAt: 1,

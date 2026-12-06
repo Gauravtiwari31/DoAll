@@ -8,6 +8,8 @@ export interface AccessTokenPayload {
 export interface RefreshTokenPayload {
   sub: string;
   jti: string;
+  /** Issued at, in seconds; added by the signer. */
+  iat?: number;
 }
 
 /** What the auth guard attaches to `request.user` after verifying a token. */

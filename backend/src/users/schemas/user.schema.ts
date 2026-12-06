@@ -69,6 +69,14 @@ export class User {
   @Prop({ type: [RefreshSessionSchema], default: [], select: false })
   sessions: RefreshSession[];
 
+  /**
+   * When a password change or reset last signed every device out. Refresh
+   * tokens issued before then are turned away quietly instead of being taken
+   * for stolen ones (which would also sign out the sessions issued since).
+   */
+  @Prop({ select: false })
+  sessionsRevokedAt?: Date;
+
   createdAt: Date;
   updatedAt: Date;
 }
