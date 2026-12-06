@@ -31,10 +31,13 @@ import {
 import { EmailTokenKind, UsersService } from '../users/users.service';
 import { passwordResetEmail, verificationEmail } from './auth.emails';
 import { AuthResponse, AuthTokens, GOOGLE_LINK_PASSWORD_REQUIRED } from './auth.types';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { ConfirmPasswordDto } from './dto/confirm-password.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { GoogleSignInDto } from './dto/google-sign-in.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 import {
   GoogleIdentity,
   GoogleIdentityService,
@@ -279,6 +282,71 @@ export class AuthService {
   async me(userId: string): Promise<PublicUser> {
     const user = await this.users.findByIdWithSecrets(userId);
     if (!user) throw new UnauthorizedException('Account no longer exists');
+    return toPublicUser(user);
+  }
+
+  /** Renames the signed-in user. */
+  async updateProfile(userId: string, { name }: UpdateProfileDto): Promise<PublicUser> {
+    const user = await this.users.findByIdWithSecrets(userId);
+    if (!user) throw new UnauthorizedException('Account no longer exists');
+    await this.users.updateName(userId, name);
+    user.name = name;
+    return toPublicUser(user);
+  }
+
+  /**
+   * Changes the password after checking the current one, signs every other
+   * device out and returns a fresh session for this one. An account created
+   * with Google has no password yet: it gets one from an emailed link
+   * (requestPasswordReset), which proves the address belongs to them.
+   */
+  async changePassword(
+    userId: string,
+    { currentPassword, newPassword }: ChangePasswordDto,
+  ): Promise<AuthResponse> {
+    const user = await this.users.findByIdWithSecrets(userId);
+    if (!user) throw new UnauthorizedException('Account no longer exists');
+    // 403, not 401: the app reads 401 as "access token expired".
+    if (!user.passwordHash) {
+      throw new ForbiddenException(
+        'Your account signs in with Google and has no password yet. Use "Set a password" to get a link by email.',
+      );
+    }
+    if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      throw new ForbiddenException('Incorrect password');
+    }
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await this.users.changePassword(userId, passwordHash);
+    user.passwordHash = passwordHash;
+    this.logger.log(`Password changed for account ${userId}; other sessions revoked`);
+    const tokens = await this.issueTokens(user, []);
+    return { user: toPublicUser(user), tokens };
+  }
+
+  /**
+   * Stops the account from signing in with Google, once the password is
+   * confirmed. Only for accounts that have a password, so nobody locks
+   * themselves out. Removing DoAll from the Google account itself happens in
+   * the Google account's settings: DoAll holds no Google tokens to revoke.
+   */
+  async disconnectGoogle(userId: string, { password }: ConfirmPasswordDto): Promise<PublicUser> {
+    const user = await this.users.findByIdWithSecrets(userId);
+    if (!user) throw new UnauthorizedException('Account no longer exists');
+    if (!user.googleId) return toPublicUser(user);
+    if (!user.passwordHash) {
+      throw new ForbiddenException(
+        'Set a password first, so you can still sign in after Google is disconnected.',
+      );
+    }
+    if (!(await bcrypt.compare(password, user.passwordHash))) {
+      throw new ForbiddenException('Incorrect password');
+    }
+    if (!(await this.users.unlinkGoogleAccount(userId))) {
+      throw new ConflictException('This account changed in the meantime. Please try again.');
+    }
+    this.logger.log(`Disconnected Google sign-in from account ${userId}`);
+    user.googleId = undefined;
+    user.emailVerified = true;
     return toPublicUser(user);
   }
 

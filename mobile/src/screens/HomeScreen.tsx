@@ -1,5 +1,11 @@
 import { format } from 'date-fns';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   FlatList,
   Pressable,
@@ -104,6 +110,14 @@ export function HomeScreen({ navigation }: AppScreenProps<'Home'>) {
   const counts = useAppSelector(state => selectViewCounts(state, now));
   const dashboard = useAppSelector(state => selectDashboard(state, now));
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  // Cards slide in for a moment after the list loads or switches view, sort
+  // or filters. Cards that mount later, while scrolling, appear at once.
+  const listKey = `${status}|${filters.view}|${sort}|${activeFilters}`;
+  const enterWindow = useRef({ key: '', until: 0 });
+  if (enterWindow.current.key !== listKey) {
+    enterWindow.current = { key: listKey, until: Date.now() + ENTER_WINDOW_MS };
+  }
 
   // Home mounts once per sign-in: load the phone's tasks (then sync starts).
   useEffect(() => {
@@ -319,6 +333,9 @@ export function HomeScreen({ navigation }: AppScreenProps<'Home'>) {
           task={item}
           now={now}
           index={index}
+          animateIn={
+            Date.now() < enterWindow.current.until || isJustAdded(item)
+          }
           onPress={openTask}
           onToggle={toggleTask}
           upNext={item.id === dashboard.nextUp?.id}
@@ -371,6 +388,8 @@ export function HomeScreen({ navigation }: AppScreenProps<'Home'>) {
         keyboardDismissMode="on-drag"
         refreshControl={refreshControl}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        windowSize={11}
       />
 
       <BrutalPressable
@@ -393,6 +412,13 @@ export function HomeScreen({ navigation }: AppScreenProps<'Home'>) {
 }
 
 const Separator = () => <View style={styles.separator} />;
+
+/** How long after the list changes its cards still slide in. */
+const ENTER_WINDOW_MS = 700;
+
+/** A task created in the last few seconds slides into the list. */
+const isJustAdded = (task: Task) =>
+  Date.now() - Date.parse(task.createdAt) < 4_000;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },

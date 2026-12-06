@@ -2,4 +2,8 @@
     <string name="app_name">DoAll</string>
     <string name="reminders_channel_name">Task reminders</string>
     <string name="reminders_channel_description">Reminders you set on your tasks</string>
+    <string name="shortcut_new_task_short">New task</string>
+    <string name="shortcut_new_task_long">Add a new task</string>
+    <string name="shortcut_today_short">Today</string>
+    <string name="shortcut_today_long">Today\'s tasks</string>
 </resources>

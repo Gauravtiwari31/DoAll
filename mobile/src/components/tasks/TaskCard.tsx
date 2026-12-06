@@ -18,6 +18,12 @@ interface TaskCardProps {
   upNext?: boolean;
   /** Position in the list, used to stagger the entrance animation. */
   index?: number;
+  /**
+   * Slide up into place when the card first appears: for the cards shown when
+   * the list loads or changes view, and for a task that was just added. Cards
+   * scrolled into view appear at once, so scrolling never waits on them.
+   */
+  animateIn?: boolean;
 }
 
 function TaskCardComponent({
@@ -27,6 +33,7 @@ function TaskCardComponent({
   onToggle,
   upNext,
   index = 0,
+  animateIn = true,
 }: TaskCardProps) {
   const t = useTheme();
   const nowDate = new Date(now);
@@ -36,15 +43,18 @@ function TaskCardComponent({
   const overdue = !task.completed && deadline?.tone === 'overdue';
 
   // Gentle slide-up on first render, staggered for the first screenful.
-  const enter = useRef(new Animated.Value(0)).current;
+  const enter = useRef(new Animated.Value(animateIn ? 0 : 1)).current;
   useEffect(() => {
+    if (!animateIn) {
+      return;
+    }
     Animated.timing(enter, {
       toValue: 1,
       duration: 260,
       delay: Math.min(index, 8) * 35,
       useNativeDriver: true,
     }).start();
-  }, [enter, index]);
+  }, [enter, index, animateIn]);
 
   const deadlineColor =
     deadline?.tone === 'overdue'

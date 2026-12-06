@@ -2,6 +2,11 @@
 
 ### What's new in 1.2.2
 
+- **Morning summary**: one notification a day, at 7, 8 or 9 am, with how many tasks the day holds, what comes first and how many are overdue. Tapping it opens Today. Turn it on in Profile → Reminders; mornings with nothing to do stay quiet.
+- **Account settings** in Profile: edit your name, change your password (other devices are signed out), or set one if you joined with Google.
+- **Disconnect Google**: once your account has a password, you can stop signing in with Google. A link also takes you to your Google Account to remove DoAll's access there.
+- **App icon shortcuts**: long-press DoAll's icon for **New task** and **Today**.
+- **Smoother task list**: cards animate in only when the list changes, not while scrolling.
 - **Help & feedback** in Profile: **Send feedback** opens your email app with a message to DoAll already addressed, and notes the app version, Android version and phone model under it. **Feedback on Google Play** opens DoAll's Play page, where testers can leave private feedback.
 - Logging in or creating an account now says so when DoAll's server is still waking up (it can take up to a minute after a quiet spell), instead of just spinning.
 

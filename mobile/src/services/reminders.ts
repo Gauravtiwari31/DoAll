@@ -3,6 +3,7 @@ import {
   DEFAULT_PLAN,
   planReminders,
 } from '../features/reminders/planner';
+import { planMorningSummaries } from '../features/reminders/summary';
 import type { Task } from '../features/tasks/types';
 import NativeReminders, { ReminderStatus } from '../native/NativeReminders';
 
@@ -15,12 +16,23 @@ export type SettingsScreen = 'notifications' | 'exactAlarms' | 'battery' | 'app'
 export const reminders = {
   isAvailable: (): boolean => NativeReminders !== null,
 
-  /** Replaces the scheduled reminders with those `tasks` need from now on. */
-  async schedule(tasks: Task[], now = Date.now()): Promise<void> {
+  /**
+   * Replaces the scheduled reminders with those `tasks` need from now on,
+   * plus a morning summary at `summaryHour` each day (null = none).
+   */
+  async schedule(
+    tasks: Task[],
+    summaryHour: number | null = null,
+    now = Date.now(),
+  ): Promise<void> {
     if (!NativeReminders) {
       return;
     }
     const plan = planReminders(tasks, now, DEFAULT_PLAN);
+    if (summaryHour !== null) {
+      plan.push(...planMorningSummaries(tasks, now, summaryHour));
+      plan.sort((a, b) => a.fireAt - b.fireAt);
+    }
     await NativeReminders.setReminders(JSON.stringify(plan));
   },
 

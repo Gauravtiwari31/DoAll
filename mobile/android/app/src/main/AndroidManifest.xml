@@ -39,6 +39,10 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- Long-press shortcuts on the app icon: New task, Today. -->
+        <meta-data
+            android:name="android.app.shortcuts"
+            android:resource="@xml/shortcuts" />
       </activity>
       <!-- Reminder alarms, and the events after which they must be set again. -->
       <receiver

@@ -54,6 +54,42 @@ export class UsersService {
     return result.modifiedCount === 1;
   }
 
+  /**
+   * Disconnects Google from an account that can still sign in with a
+   * password. The address stays confirmed: Google had verified it when it
+   * was connected. Returns false if there was nothing to disconnect, or no
+   * password to fall back on.
+   */
+  async unlinkGoogleAccount(userId: string): Promise<boolean> {
+    const result = await this.userModel
+      .updateOne(
+        { _id: userId, googleId: { $exists: true }, passwordHash: { $exists: true } },
+        { $unset: { googleId: 1 }, $set: { emailVerified: true } },
+      )
+      .exec();
+    return result.modifiedCount === 1;
+  }
+
+  async updateName(userId: string, name: string): Promise<void> {
+    await this.userModel.updateOne({ _id: userId }, { $set: { name } }).exec();
+  }
+
+  /**
+   * Stores a new password hash and signs every device out; the caller then
+   * starts a fresh session for the device that made the change.
+   */
+  async changePassword(userId: string, passwordHash: string): Promise<void> {
+    await this.userModel
+      .updateOne(
+        { _id: userId },
+        {
+          $set: { passwordHash, sessions: [] },
+          $unset: { resetTokenHash: 1, resetTokenExpiresAt: 1 },
+        },
+      )
+      .exec();
+  }
+
   /** Includes the password hash and sessions, which are excluded from normal queries. */
   findByEmailWithSecrets(email: string): Promise<UserDocument | null> {
     return this.userModel

@@ -1,2 +1,4 @@
-• New: Profile → Help & feedback. Send us feedback by email (the app version and phone model are added for you), or leave feedback on Google Play.
-• Signing in or creating an account now tells you when DoAll's server is still waking up, instead of looking stuck.
+• Morning summary: one notification a day with your tasks, what comes first and what's overdue. Turn it on in Profile → Reminders.
+• Account settings: edit your name, change or set a password, and disconnect Google.
+• Long-press the app icon for New task and Today.
+• Smoother task list, Help & feedback in Profile, and a notice when the server is still waking up.

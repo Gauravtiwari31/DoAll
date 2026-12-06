@@ -1,16 +1,19 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import type { AuthUser } from '../common/interfaces/jwt-payload.interface';
 import { AuthService } from './auth.service';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { ConfirmPasswordDto } from './dto/confirm-password.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { GoogleSignInDto } from './dto/google-sign-in.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { RegisterDto } from './dto/register.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 /** Stricter rate limit for credential endpoints to slow down brute forcing. */
 export const CREDENTIAL_LIMIT = { default: { limit: 10, ttl: 60_000 } };
@@ -93,6 +96,38 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user.id);
+  }
+
+  /** Change the signed-in user's name. */
+  @ApiBearerAuth()
+  @Patch('me')
+  updateMe(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
+    return this.auth.updateProfile(user.id, dto);
+  }
+
+  /**
+   * Change the password, confirmed with the current one. Every other device is
+   * signed out; the answer is a fresh token pair for this one. Accounts
+   * without a password get one through `password/forgot` instead.
+   */
+  @ApiBearerAuth()
+  @Throttle(CREDENTIAL_LIMIT)
+  @HttpCode(HttpStatus.OK)
+  @Post('password')
+  changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
+    return this.auth.changePassword(user.id, dto);
+  }
+
+  /**
+   * Stop signing in with Google, confirmed with the password. Only for
+   * accounts that have a password. Answers with the updated profile.
+   */
+  @ApiBearerAuth()
+  @Throttle(CREDENTIAL_LIMIT)
+  @HttpCode(HttpStatus.OK)
+  @Delete('google')
+  disconnectGoogle(@CurrentUser() user: AuthUser, @Body() dto: ConfirmPasswordDto) {
+    return this.auth.disconnectGoogle(user.id, dto);
   }
 
   /**

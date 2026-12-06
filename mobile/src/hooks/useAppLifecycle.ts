@@ -2,7 +2,9 @@ import { NavigationContainerRefWithCurrent } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useStore } from 'react-redux';
+import { SUMMARY_TASK_ID } from '../features/reminders/summary';
 import { syncNow } from '../features/sync/syncSlice';
+import { setView } from '../features/tasks/tasksSlice';
 import { AppStackParamList } from '../navigation/types';
 import { reminders } from '../services/reminders';
 import type { RootState } from '../store';
@@ -12,7 +14,8 @@ import { refreshReminders } from '../store/listeners';
 /**
  * While signed in, each time DoAll comes to the foreground: catch up with the
  * server, plan reminders from this moment on (so a repeating task's queue
- * never runs dry), and open the task whose reminder was tapped.
+ * never runs dry), and open the task whose reminder was tapped (or Today, for
+ * the morning summary).
  */
 export function useAppLifecycle(
   navigation: NavigationContainerRefWithCurrent<AppStackParamList>,
@@ -50,8 +53,12 @@ export function useAppLifecycle(
       return;
     }
     setOpenTaskId(null);
-    if (store.getState().tasks.entities[openTaskId]) {
+    if (openTaskId === SUMMARY_TASK_ID) {
+      // The morning summary: show the day's list.
+      dispatch(setView('today'));
+      navigation.navigate('Home');
+    } else if (store.getState().tasks.entities[openTaskId]) {
       navigation.navigate('TaskDetail', { id: openTaskId });
     }
-  }, [openTaskId, loaded, navigation, store]);
+  }, [openTaskId, loaded, navigation, store, dispatch]);
 }

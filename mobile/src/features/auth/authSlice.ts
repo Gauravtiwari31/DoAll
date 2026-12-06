@@ -4,6 +4,7 @@ import {
   Credentials,
   DeletionConfirmation,
   GoogleSignIn,
+  PasswordChange,
   Registration,
   User,
 } from '../../api/authApi';
@@ -183,6 +184,65 @@ export const refreshProfile = createAsyncThunk<User>(
   },
 );
 
+/** Keeps the cached profile in step with an answer from the server. */
+const keepProfile = async (user: User) => {
+  await storage.set(STORAGE_KEYS.user, user);
+  return user;
+};
+
+/** Renames the account. */
+export const updateName = createAsyncThunk<
+  User,
+  string,
+  { rejectValue: string }
+>('auth/updateName', async (name, { rejectWithValue }) => {
+  try {
+    return await keepProfile(await authApi.updateProfile({ name }));
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error));
+  }
+});
+
+/**
+ * Changes the password. The server signs every other device out and gives
+ * this one new tokens, which replace the old ones here. A wrong current
+ * password is a 403, flagged as `meta.wrongPassword` for the form.
+ */
+export const changePassword = createAsyncThunk<
+  User,
+  PasswordChange,
+  { rejectValue: string; rejectedMeta: { wrongPassword: boolean } }
+>('auth/changePassword', async (change, { rejectWithValue }) => {
+  try {
+    return await completeSignIn(await authApi.changePassword(change));
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error), {
+      wrongPassword: isForbidden(error),
+    });
+  }
+});
+
+/**
+ * Stops signing in with Google, confirmed with the password, and lets this
+ * phone's Google sign-in forget the account chosen last time.
+ */
+export const disconnectGoogle = createAsyncThunk<
+  User,
+  string,
+  { rejectValue: string; rejectedMeta: { wrongPassword: boolean } }
+>('auth/disconnectGoogle', async (password, { rejectWithValue }) => {
+  let user: User;
+  try {
+    user = await authApi.disconnectGoogle(password);
+  } catch (error) {
+    return rejectWithValue(getErrorMessage(error), {
+      wrongPassword: isForbidden(error),
+    });
+  }
+  await googleSignIn.signOut().catch(() => undefined);
+  return keepProfile(user);
+});
+
 /** Where logout and account deletion end: signed out, nothing kept, no notice. */
 const signedOut = (): AuthState => ({ ...initialState, status: 'signedOut' });
 
@@ -218,6 +278,15 @@ const authSlice = createSlice({
         if (state.status === 'signedIn') {
           state.user = payload;
         }
+      })
+      .addCase(updateName.fulfilled, (state, { payload }) => {
+        state.user = payload;
+      })
+      .addCase(changePassword.fulfilled, (state, { payload }) => {
+        state.user = payload;
+      })
+      .addCase(disconnectGoogle.fulfilled, (state, { payload }) => {
+        state.user = payload;
       })
       // The Google button shows its own progress, so `submitting` stays off.
       .addCase(signInWithGoogle.fulfilled, (state, { payload }) => {

@@ -5,6 +5,7 @@ import {
   sessionExpired,
 } from '../features/auth/authSlice';
 import {
+  setMorningSummary,
   setSort,
   setThemeMode,
 } from '../features/preferences/preferencesSlice';
@@ -62,9 +63,12 @@ function scheduleReminders(getState: () => RootState) {
   }
   reminderTimer = setTimeout(() => {
     reminderTimer = null;
-    const { entities, ids } = getState().tasks;
+    const { tasks, preferences } = getState();
     reminders
-      .schedule(ids.map(id => entities[id]))
+      .schedule(
+        tasks.ids.map(id => tasks.entities[id]),
+        preferences.morningSummary,
+      )
       .catch(error => console.warn('[reminders] scheduling failed', error));
   }, REMINDER_DEBOUNCE_MS);
 }
@@ -87,9 +91,19 @@ export function refreshReminders(getState: () => RootState) {
 
 // Persist device preferences whenever they change.
 startListening({
-  matcher: isAnyOf(setThemeMode, setSort),
+  matcher: isAnyOf(setThemeMode, setSort, setMorningSummary),
   effect: async (_action, api) => {
     await storage.set(STORAGE_KEYS.preferences, api.getState().preferences);
+  },
+});
+
+// The morning summary was turned on, off or moved: plan notifications again.
+startListening({
+  actionCreator: setMorningSummary,
+  effect: (_action, api) => {
+    if (api.getState().auth.status === 'signedIn') {
+      scheduleReminders(api.getState);
+    }
   },
 });
 

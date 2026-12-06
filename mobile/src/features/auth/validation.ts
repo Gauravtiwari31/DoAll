@@ -35,14 +35,28 @@ export function validateRegistration(
   if (!EMAIL_PATTERN.test(form.email.trim())) {
     errors.email = 'Enter a valid email address';
   }
-  if (form.password.length < 8) {
-    errors.password = 'Use at least 8 characters';
-  } else if (form.password.length > 72) {
-    errors.password = 'Use at most 72 characters';
-  } else if (!/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) {
-    errors.password = 'Include at least one letter and one number';
+  const password = newPasswordProblem(form.password);
+  if (password) {
+    errors.password = password;
   }
   return errors;
+}
+
+/**
+ * What's wrong with a new password (sign-up, changing it), or undefined.
+ * Same rules as the server: 8–72 characters, a letter and a number.
+ */
+export function newPasswordProblem(password: string): string | undefined {
+  if (password.length < 8) {
+    return 'Use at least 8 characters';
+  }
+  if (password.length > 72) {
+    return 'Use at most 72 characters';
+  }
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+    return 'Include at least one letter and one number';
+  }
+  return undefined;
 }
 
 export const hasErrors = (errors: object) => Object.keys(errors).length > 0;

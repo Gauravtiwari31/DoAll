@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Long-press the DoAll icon for these. Each opens MainActivity with a
+  doall://shortcut/… link, which JavaScript reads through Linking
+  (src/hooks/useShortcuts.ts). targetPackage is the applicationId in
+  app/build.gradle; targetClass keeps the code's own package, com.doall.
+-->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_task"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/shortcut_new_task_short"
+        android:shortcutLongLabel="@string/shortcut_new_task_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.gauravtiwari31.doallapp"
+            android:targetClass="com.doall.MainActivity"
+            android:data="doall://shortcut/new-task" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="today"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_today"
+        android:shortcutShortLabel="@string/shortcut_today_short"
+        android:shortcutLongLabel="@string/shortcut_today_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.gauravtiwari31.doallapp"
+            android:targetClass="com.doall.MainActivity"
+            android:data="doall://shortcut/today" />
+    </shortcut>
+</shortcuts>

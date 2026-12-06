@@ -51,12 +51,18 @@ describe('AuthService', () => {
   let createUser: jest.Mock;
   let linkGoogle: jest.Mock;
   let markVerified: jest.Mock;
+  let updateName: jest.Mock;
+  let savePassword: jest.Mock;
+  let unlinkGoogle: jest.Mock;
   let mail: { enabled: boolean; send: jest.Mock };
   /** Emailed tokens by kind, as UsersService.setEmailToken stored their hashes. */
   let emailTokens: Record<string, string>;
 
   beforeEach(async () => {
     markVerified = jest.fn().mockResolvedValue(undefined);
+    updateName = jest.fn().mockResolvedValue(undefined);
+    savePassword = jest.fn().mockResolvedValue(undefined);
+    unlinkGoogle = jest.fn().mockResolvedValue(true);
     mail = { enabled: false, send: jest.fn().mockResolvedValue(undefined) };
     emailTokens = {};
     savedSessions = [];
@@ -90,6 +96,9 @@ describe('AuthService', () => {
       ),
       markEmailVerified: markVerified,
       resetPassword: jest.fn().mockResolvedValue(true),
+      updateName,
+      changePassword: savePassword,
+      unlinkGoogleAccount: unlinkGoogle,
     } as unknown as jest.Mocked<UsersService>;
     const tasks = { removeAllForOwner: deleteTasks } as unknown as TasksService;
     // A token is "valid" when it names a GoogleIdentity registered here.
@@ -383,6 +392,73 @@ describe('AuthService', () => {
         ).toBeNull();
         expect(deleteUser).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('account settings', () => {
+    const userId = '64b000000000000000000001';
+
+    it('renames the account', async () => {
+      users.findByIdWithSecrets.mockResolvedValue(makeUser() as never);
+      const user = await service.updateProfile(userId, { name: 'Ada L.' });
+      expect(updateName).toHaveBeenCalledWith(userId, 'Ada L.');
+      expect(user.name).toBe('Ada L.');
+    });
+
+    it('changes the password after checking the current one, signing other devices out', async () => {
+      users.findByIdWithSecrets.mockResolvedValue(
+        makeUser({ sessions: [{ tokenHash: 'other-phone' }] }) as never,
+      );
+
+      await expect(
+        service.changePassword(userId, { currentPassword: 'wrong123', newPassword: 'better456' }),
+      ).rejects.toThrow(new ForbiddenException('Incorrect password'));
+      expect(savePassword).not.toHaveBeenCalled();
+
+      const result = await service.changePassword(userId, {
+        currentPassword: 'secret123',
+        newPassword: 'better456',
+      });
+      const [, hash] = savePassword.mock.calls[0] as [string, string];
+      expect(await bcrypt.compare('better456', hash)).toBe(true);
+      // Only this device's new session is left.
+      expect(savedSessions).toHaveLength(1);
+      expect(savedSessions[0].tokenHash).toBe(sha256(result.tokens.refreshToken));
+    });
+
+    it('sends accounts without a password to the emailed link instead', async () => {
+      users.findByIdWithSecrets.mockResolvedValue(
+        makeUser({ passwordHash: undefined, googleId: googleAda.id }) as never,
+      );
+      await expect(
+        service.changePassword(userId, { currentPassword: 'x', newPassword: 'better456' }),
+      ).rejects.toThrow(/Set a password/);
+    });
+
+    it('disconnects Google once the password is confirmed, keeping the address confirmed', async () => {
+      users.findByIdWithSecrets.mockResolvedValue(
+        makeUser({ googleId: googleAda.id, emailVerified: false }) as never,
+      );
+
+      await expect(service.disconnectGoogle(userId, { password: 'wrong123' })).rejects.toThrow(
+        new ForbiddenException('Incorrect password'),
+      );
+      expect(unlinkGoogle).not.toHaveBeenCalled();
+
+      const user = await service.disconnectGoogle(userId, { password: 'secret123' });
+      expect(unlinkGoogle).toHaveBeenCalledWith(userId);
+      expect(user.signInMethods).toEqual(['password']);
+      expect(user.emailVerified).toBe(true);
+    });
+
+    it("won't disconnect Google from an account that has no password", async () => {
+      users.findByIdWithSecrets.mockResolvedValue(
+        makeUser({ passwordHash: undefined, googleId: googleAda.id }) as never,
+      );
+      await expect(service.disconnectGoogle(userId, { password: 'anything1' })).rejects.toThrow(
+        /Set a password first/,
+      );
+      expect(unlinkGoogle).not.toHaveBeenCalled();
     });
   });
 

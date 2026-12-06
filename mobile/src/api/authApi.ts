@@ -46,6 +46,11 @@ export interface GoogleSignIn {
   password?: string;
 }
 
+export interface PasswordChange {
+  currentPassword: string;
+  newPassword: string;
+}
+
 /** How the user confirms that they really want their account deleted. */
 export type DeletionConfirmation =
   | { password: string }
@@ -78,4 +83,24 @@ export const authApi = {
   /** Permanently deletes the account and all its tasks. */
   deleteAccount: (confirmation: DeletionConfirmation) =>
     api.delete<void>('/auth/me', { data: confirmation }),
+
+  /** Renames the account; answers with the updated profile. */
+  updateProfile: (body: { name: string }) =>
+    api.patch<User>('/auth/me', body).then(r => r.data),
+
+  /**
+   * Changes the password, confirmed with the current one. Every other device
+   * is signed out; this one gets a fresh token pair.
+   */
+  changePassword: (body: PasswordChange) =>
+    api.post<AuthResponse>('/auth/password', body).then(r => r.data),
+
+  /**
+   * Stops the account from signing in with Google, confirmed with the
+   * password. Only for accounts that have one.
+   */
+  disconnectGoogle: (password: string) =>
+    api
+      .delete<User>('/auth/google', { data: { password } })
+      .then(r => r.data),
 };

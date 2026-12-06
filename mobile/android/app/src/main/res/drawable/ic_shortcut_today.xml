@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shortcut "Today": an ink calendar page on a butter disc, DoAll's colours. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FFD45C"
+        android:pathData="M24,2a22,22 0 1 1 0,44a22,22 0 1 1 0,-44z" />
+    <path
+        android:strokeColor="#121212"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round"
+        android:pathData="M16,17h16a2,2 0 0 1 2,2v12a2,2 0 0 1 -2,2h-16a2,2 0 0 1 -2,-2v-12a2,2 0 0 1 2,-2zM14,22h20" />
+    <path
+        android:strokeColor="#121212"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M19,14v5M29,14v5" />
+    <path
+        android:fillColor="#121212"
+        android:pathData="M22,26h4v4h-4z" />
+</vector>

@@ -2,8 +2,12 @@ import { format } from 'date-fns';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SignInMethod, signInMethodsOf } from '../api/authApi';
+import { authApi, SignInMethod, signInMethodsOf } from '../api/authApi';
+import { getErrorMessage } from '../api/errors';
+import { ChangePasswordSheet } from '../components/ChangePasswordSheet';
 import { DeleteAccountSheet } from '../components/DeleteAccountSheet';
+import { DisconnectGoogleSheet } from '../components/DisconnectGoogleSheet';
+import { EditNameSheet } from '../components/EditNameSheet';
 import { SyncCard } from '../components/SyncCard';
 import {
   Accent,
@@ -20,9 +24,11 @@ import {
 import { APP_VERSION, SUPPORT_EMAIL } from '../config';
 import { logout } from '../features/auth/authSlice';
 import {
+  setMorningSummary,
   setThemeMode,
   ThemeMode,
 } from '../features/preferences/preferencesSlice';
+import { SUMMARY_HOURS } from '../features/reminders/summary';
 import { selectAllTasks, selectDashboard } from '../features/tasks/selectors';
 import { CATEGORY_META } from '../features/tasks/taskMeta';
 import { clearCompleted } from '../features/tasks/tasksSlice';
@@ -32,6 +38,7 @@ import { useOpenPrivacyPolicy } from '../hooks/useOpenPrivacyPolicy';
 import { AppScreenProps } from '../navigation/types';
 import { exportData } from '../services/exportData';
 import { feedback } from '../services/feedback';
+import { reminders } from '../services/reminders';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { palette, useTheme } from '../theme';
 
@@ -82,10 +89,41 @@ export function ProfileScreen({ navigation }: AppScreenProps<'Profile'>) {
   const openPrivacyPolicy = useOpenPrivacyPolicy();
   const now = useNow();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [googleOpen, setGoogleOpen] = useState(false);
+  const [sendingLink, setSendingLink] = useState(false);
   const [exporting, setExporting] = useState(false);
   const pending = useAppSelector(state => state.sync.pending);
   const user = useAppSelector(state => state.auth.user);
   const themeMode = useAppSelector(state => state.preferences.themeMode);
+  const summaryHour = useAppSelector(
+    state => state.preferences.morningSummary,
+  );
+
+  /** Turning the summary on is when DoAll asks to show notifications. */
+  const changeSummary = async (choice: string) => {
+    const hour = choice === 'off' ? null : Number(choice);
+    dispatch(setMorningSummary(hour));
+    if (hour === null || !reminders.isAvailable()) {
+      return;
+    }
+    if (!(await reminders.requestPermission())) {
+      toast({
+        message: 'Notifications are off for DoAll, so the summary stays silent.',
+        tone: 'error',
+        action: {
+          label: 'Settings',
+          onPress: () => reminders.openSettings('notifications'),
+        },
+      });
+      return;
+    }
+    toast({
+      message: `Morning summary at ${hour}am, on days with tasks.`,
+      tone: 'success',
+    });
+  };
   const stats = useAppSelector(state => selectDashboard(state, now));
   const tasks = useAppSelector(selectAllTasks);
 
@@ -126,6 +164,30 @@ export function ProfileScreen({ navigation }: AppScreenProps<'Profile'>) {
       });
     } finally {
       setExporting(false);
+    }
+  };
+
+  const methods = signInMethodsOf(user);
+  const hasPassword = methods.includes('password');
+  const hasGoogle = methods.includes('google');
+
+  // An account made with Google gets its first password from an emailed
+  // link, which proves the address is theirs.
+  const onSetPassword = async () => {
+    if (!user?.email) {
+      return;
+    }
+    setSendingLink(true);
+    try {
+      await authApi.forgotPassword(user.email);
+      toast({
+        message: `We emailed ${user.email} a link to set a password. Log in again after you set it.`,
+        tone: 'success',
+      });
+    } catch (error) {
+      toast({ message: getErrorMessage(error), tone: 'error' });
+    } finally {
+      setSendingLink(false);
     }
   };
 
@@ -293,6 +355,24 @@ export function ProfileScreen({ navigation }: AppScreenProps<'Profile'>) {
         />
 
         <SectionLabel style={styles.section}>Reminders</SectionLabel>
+        <AppText color="textMuted" style={styles.signIn}>
+          Morning summary: one notification a day with how many tasks it
+          holds, what comes first and what is overdue.
+        </AppText>
+        <Segmented<string>
+          value={summaryHour === null ? 'off' : String(summaryHour)}
+          onChange={choice => {
+            changeSummary(choice).catch(() => undefined);
+          }}
+          options={[
+            { value: 'off', label: 'Off' },
+            ...SUMMARY_HOURS.map(hour => ({
+              value: String(hour),
+              label: `${hour} am`,
+            })),
+          ]}
+        />
+        <View style={styles.gap} />
         <Button
           title="Reminders not arriving?"
           icon="bell"
@@ -351,10 +431,59 @@ export function ProfileScreen({ navigation }: AppScreenProps<'Profile'>) {
           />
         </View>
 
-        <SectionLabel style={styles.section}>Account & privacy</SectionLabel>
+        <SectionLabel style={styles.section}>Account</SectionLabel>
         <AppText color="textMuted" style={styles.signIn}>
-          {describeSignIn(signInMethodsOf(user))}
+          {describeSignIn(methods)}
+          {hasGoogle && !hasPassword
+            ? ' Set a password if you ever want to stop using Google.'
+            : ''}
         </AppText>
+        <View style={styles.actions}>
+          <Button
+            title="Edit name"
+            icon="user"
+            iconPosition="left"
+            variant="outline"
+            size="md"
+            onPress={() => setNameOpen(true)}
+            testID="profile-edit-name"
+          />
+          {hasPassword ? (
+            <Button
+              title="Change password"
+              icon="lock"
+              iconPosition="left"
+              variant="outline"
+              size="md"
+              onPress={() => setPasswordOpen(true)}
+              testID="profile-change-password"
+            />
+          ) : (
+            <Button
+              title="Set a password"
+              icon="lock"
+              iconPosition="left"
+              variant="outline"
+              size="md"
+              loading={sendingLink}
+              onPress={onSetPassword}
+              testID="profile-set-password"
+            />
+          )}
+          {hasGoogle && hasPassword ? (
+            <Button
+              title="Disconnect Google"
+              icon="x"
+              iconPosition="left"
+              variant="outline"
+              size="md"
+              onPress={() => setGoogleOpen(true)}
+              testID="profile-disconnect-google"
+            />
+          ) : null}
+        </View>
+
+        <SectionLabel style={styles.section}>Privacy & data</SectionLabel>
         <View style={styles.actions}>
           <Button
             title="Export my data"
@@ -396,6 +525,15 @@ export function ProfileScreen({ navigation }: AppScreenProps<'Profile'>) {
         </AppText>
       </ScrollView>
 
+      <EditNameSheet visible={nameOpen} onClose={() => setNameOpen(false)} />
+      <ChangePasswordSheet
+        visible={passwordOpen}
+        onClose={() => setPasswordOpen(false)}
+      />
+      <DisconnectGoogleSheet
+        visible={googleOpen}
+        onClose={() => setGoogleOpen(false)}
+      />
       <DeleteAccountSheet
         visible={deleteOpen}
         onClose={() => setDeleteOpen(false)}
@@ -443,6 +581,7 @@ const styles = StyleSheet.create({
   barFilled: { borderWidth: 1.5 },
   barCount: { width: 24, textAlign: 'right' },
   actions: { gap: 12 },
+  gap: { height: 12 },
   signIn: { marginBottom: 14 },
   version: { marginTop: 36 },
 });

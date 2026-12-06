@@ -574,6 +574,102 @@ describe('DoAll API (e2e)', () => {
     });
   });
 
+  describe('account settings (API)', () => {
+    const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+    it('renames the account, validating the name', async () => {
+      const { body } = await register('rename@example.com').expect(201);
+      const auth = bearer(body.tokens.accessToken as string);
+
+      await request(http).patch('/api/auth/me').set(auth).send({ name: 'x' }).expect(400);
+      const renamed = await request(http)
+        .patch('/api/auth/me')
+        .set(auth)
+        .send({ name: '  New Name  ' })
+        .expect(200);
+      expect(renamed.body.name).toBe('New Name');
+      const me = await request(http).get('/api/auth/me').set(auth).expect(200);
+      expect(me.body.name).toBe('New Name');
+    });
+
+    it('changes the password and signs the other devices out', async () => {
+      const { body: phone } = await register('change@example.com').expect(201);
+      const { body: tablet } = await request(http)
+        .post('/api/auth/login')
+        .send({ email: 'change@example.com', password: 'secret123' })
+        .expect(200);
+      const auth = bearer(phone.tokens.accessToken as string);
+
+      await request(http)
+        .post('/api/auth/password')
+        .set(auth)
+        .send({ currentPassword: 'secret123', newPassword: 'short' })
+        .expect(400);
+      await request(http)
+        .post('/api/auth/password')
+        .set(auth)
+        .send({ currentPassword: 'wrong-pass1', newPassword: 'better456' })
+        .expect(403);
+
+      const changed = await request(http)
+        .post('/api/auth/password')
+        .set(auth)
+        .send({ currentPassword: 'secret123', newPassword: 'better456' })
+        .expect(200);
+      expect(changed.body.tokens.refreshToken).toEqual(expect.any(String));
+
+      await request(http)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: tablet.tokens.refreshToken })
+        .expect(401);
+      await request(http)
+        .post('/api/auth/refresh')
+        .send({ refreshToken: changed.body.tokens.refreshToken })
+        .expect(200);
+      await request(http)
+        .post('/api/auth/login')
+        .send({ email: 'change@example.com', password: 'better456' })
+        .expect(200);
+    });
+
+    it('disconnects Google only from an account with a password', async () => {
+      const googleOnly = await request(http)
+        .post('/api/auth/google')
+        .send({ idToken: googleToken({ sub: 'g-only', email: 'only@example.com' }) })
+        .expect(200);
+      const refused = await request(http)
+        .delete('/api/auth/google')
+        .set(bearer(googleOnly.body.tokens.accessToken as string))
+        .send({ password: 'anything1' })
+        .expect(403);
+      expect(refused.body.message).toMatch(/Set a password first/);
+
+      await register('both@example.com').expect(201);
+      const token = googleToken({ sub: 'g-both', email: 'both@example.com' });
+      const linked = await request(http)
+        .post('/api/auth/google')
+        .send({ idToken: token, password: 'secret123' })
+        .expect(200);
+      const auth = bearer(linked.body.tokens.accessToken as string);
+
+      await request(http)
+        .delete('/api/auth/google')
+        .set(auth)
+        .send({ password: 'wrong-pass1' })
+        .expect(403);
+      const unlinked = await request(http)
+        .delete('/api/auth/google')
+        .set(auth)
+        .send({ password: 'secret123' })
+        .expect(200);
+      expect(unlinked.body.signInMethods).toEqual(['password']);
+      expect(unlinked.body.emailVerified).toBe(true);
+
+      // Google no longer signs in to it; it asks for the password to connect again.
+      await request(http).post('/api/auth/google').send({ idToken: token }).expect(409);
+    });
+  });
+
   describe('Google deletion (web)', () => {
     const users = () => app.get<Connection>(getConnectionToken()).collection('users');
 

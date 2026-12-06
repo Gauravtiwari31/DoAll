@@ -9,13 +9,16 @@ import NativeGoogleSignIn from '../../../native/NativeGoogleSignIn';
 import { session } from '../../../services/session';
 import { STORAGE_KEYS, storage } from '../../../services/storage';
 import reducer, {
+  changePassword,
   deleteAccount,
+  disconnectGoogle,
   login,
   logout,
   register,
   restoreSession,
   sessionExpired,
   signInWithGoogle,
+  updateName,
 } from '../authSlice';
 
 const user = {
@@ -229,6 +232,32 @@ describe('deleteAccount', () => {
   });
 });
 
+/** Fake server that answers every request with `status` and `data`. */
+function answer(status: number, data: unknown) {
+  const requests: InternalAxiosRequestConfig[] = [];
+  api.defaults.adapter = async config => {
+    requests.push(config);
+    const response: AxiosResponse = {
+      data,
+      status,
+      statusText: '',
+      headers: {},
+      config,
+    };
+    if (status < 400) {
+      return response;
+    }
+    throw new axios.AxiosError(
+      'Request failed',
+      'ERR_BAD_REQUEST',
+      config,
+      null,
+      response,
+    );
+  };
+  return requests;
+}
+
 describe('signInWithGoogle', () => {
   const googleUser = { ...user, signInMethods: ['google'] };
   const tokens = {
@@ -236,32 +265,6 @@ describe('signInWithGoogle', () => {
     refreshToken: 'refresh',
     expiresIn: 900,
   };
-
-  /** Fake POST /auth/google that answers every request with `status` and `data`. */
-  function answer(status: number, data: unknown) {
-    const requests: InternalAxiosRequestConfig[] = [];
-    api.defaults.adapter = async config => {
-      requests.push(config);
-      const response: AxiosResponse = {
-        data,
-        status,
-        statusText: '',
-        headers: {},
-        config,
-      };
-      if (status < 400) {
-        return response;
-      }
-      throw new axios.AxiosError(
-        'Request failed',
-        'ERR_BAD_REQUEST',
-        config,
-        null,
-        response,
-      );
-    };
-    return requests;
-  }
 
   beforeEach(async () => {
     await session.clear();
@@ -320,5 +323,116 @@ describe('signInWithGoogle', () => {
       payload: 'Incorrect password',
       meta: { linkEmail: null, wrongPassword: true },
     });
+  });
+});
+
+describe('account settings', () => {
+  const signedInStore = () => {
+    const store = configureStore({ reducer: { auth: reducer } });
+    store.dispatch({ type: login.fulfilled.type, payload: user });
+    return store;
+  };
+
+  beforeEach(async () => {
+    await session.save({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      expiresIn: 900,
+    });
+    await storage.set(STORAGE_KEYS.user, user);
+  });
+
+  it('renames the account and keeps the new profile', async () => {
+    const renamed = { ...user, name: 'Ada L.' };
+    const requests = answer(200, renamed);
+    const store = signedInStore();
+
+    const result = await store.dispatch(updateName('Ada L.'));
+
+    expect(result.type).toBe(updateName.fulfilled.type);
+    expect(requests[0]).toMatchObject({ method: 'patch', url: '/auth/me' });
+    expect(JSON.parse(requests[0].data)).toEqual({ name: 'Ada L.' });
+    expect(store.getState().auth.user).toEqual(renamed);
+    expect(await storage.get(STORAGE_KEYS.user)).toEqual(renamed);
+  });
+
+  it('changes the password and keeps the new tokens', async () => {
+    const tokens = {
+      accessToken: 'new-access',
+      refreshToken: 'new-refresh',
+      expiresIn: 900,
+    };
+    const requests = answer(200, { user, tokens });
+    const store = signedInStore();
+
+    const result = await store.dispatch(
+      changePassword({ currentPassword: 'old-pass', newPassword: 'New-pass1' }),
+    );
+
+    expect(result.type).toBe(changePassword.fulfilled.type);
+    expect(requests[0]).toMatchObject({
+      method: 'post',
+      url: '/auth/password',
+    });
+    expect(JSON.parse(requests[0].data)).toEqual({
+      currentPassword: 'old-pass',
+      newPassword: 'New-pass1',
+    });
+    expect(session.get()?.accessToken).toBe('new-access');
+    expect(store.getState().auth.status).toBe('signedIn');
+  });
+
+  it('flags a wrong current password and keeps the old tokens', async () => {
+    answer(403, { message: 'Incorrect password' });
+    const store = signedInStore();
+
+    const result = await store.dispatch(
+      changePassword({ currentPassword: 'nope', newPassword: 'New-pass1' }),
+    );
+
+    expect(result).toMatchObject({
+      type: changePassword.rejected.type,
+      payload: 'Incorrect password',
+      meta: { wrongPassword: true },
+    });
+    expect(session.get()?.accessToken).toBe('access');
+    expect(store.getState().auth.status).toBe('signedIn');
+  });
+
+  it('disconnects Google with the password and forgets the Google account', async () => {
+    const passwordOnly = { ...user, signInMethods: ['password'] };
+    const requests = answer(200, passwordOnly);
+    const store = signedInStore();
+    const signOutOfGoogle = jest.mocked(NativeGoogleSignIn!.signOut);
+    signOutOfGoogle.mockClear();
+
+    const result = await store.dispatch(disconnectGoogle('right-password'));
+
+    expect(result.type).toBe(disconnectGoogle.fulfilled.type);
+    expect(requests[0]).toMatchObject({
+      method: 'delete',
+      url: '/auth/google',
+    });
+    expect(JSON.parse(requests[0].data)).toEqual({
+      password: 'right-password',
+    });
+    expect(store.getState().auth.user).toEqual(passwordOnly);
+    expect(signOutOfGoogle).toHaveBeenCalled();
+  });
+
+  it('keeps Google connected when the password is wrong', async () => {
+    answer(403, { message: 'Incorrect password' });
+    const store = signedInStore();
+    const signOutOfGoogle = jest.mocked(NativeGoogleSignIn!.signOut);
+    signOutOfGoogle.mockClear();
+
+    const result = await store.dispatch(disconnectGoogle('wrong'));
+
+    expect(result).toMatchObject({
+      type: disconnectGoogle.rejected.type,
+      meta: { wrongPassword: true },
+    });
+    expect(store.getState().auth.user).toEqual(user);
+    expect(signOutOfGoogle).not.toHaveBeenCalled();
   });
 });

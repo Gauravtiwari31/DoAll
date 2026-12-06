@@ -8,6 +8,7 @@ import {
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useMemo } from 'react';
 import { useAppLifecycle } from '../hooks/useAppLifecycle';
+import { useShortcuts } from '../hooks/useShortcuts';
 import { HomeScreen } from '../screens/HomeScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
@@ -34,6 +35,7 @@ export function RootNavigator() {
   const theme = useTheme();
   const navigationRef = useNavigationContainerRef<AppStackParamList>();
   useAppLifecycle(navigationRef);
+  useShortcuts(navigationRef);
 
   // Keep react-navigation's own surfaces (transitions, overscroll) on-palette.
   const navTheme = useMemo<NavTheme>(() => {
