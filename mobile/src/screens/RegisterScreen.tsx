@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInputInstance, View } from 'react-native';
 import { AuthLayout } from '../components/AuthLayout';
 import { GoogleSignInSection } from '../components/GoogleSignInSection';
 import { PasswordToggle } from '../components/PasswordToggle';
+import { SlowServerNote } from '../components/SlowServerNote';
 import { Accent, AppText, Banner, Button, TextField } from '../components/ui';
 import { register } from '../features/auth/authSlice';
 import {
@@ -187,6 +188,7 @@ export function RegisterScreen({ navigation }: AuthScreenProps<'Register'>) {
         loading={submitting}
         testID="register-submit"
       />
+      <SlowServerNote active={submitting} />
 
       <GoogleSignInSection />
 

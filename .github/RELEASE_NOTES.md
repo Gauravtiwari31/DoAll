@@ -1,5 +1,10 @@
 **DoAll** is an Android to-do app with accounts, a smart sort that tells you what to do next, and a paper & ink design.
 
+### What's new in 1.2.2
+
+- **Help & feedback** in Profile: **Send feedback** opens your email app with a message to DoAll already addressed, and notes the app version, Android version and phone model under it. **Feedback on Google Play** opens DoAll's Play page, where testers can leave private feedback.
+- Logging in or creating an account now says so when DoAll's server is still waking up (it can take up to a minute after a quiet spell), instead of just spinning.
+
 ### What's new in 1.2.1
 
 - **Continue with Google** is in the app: sign up or log in with your Google account.

@@ -4,6 +4,7 @@ import { AuthLayout } from '../components/AuthLayout';
 import { ForgotPasswordSheet } from '../components/ForgotPasswordSheet';
 import { GoogleSignInSection } from '../components/GoogleSignInSection';
 import { PasswordToggle } from '../components/PasswordToggle';
+import { SlowServerNote } from '../components/SlowServerNote';
 import { Accent, AppText, Banner, Button, TextField } from '../components/ui';
 import { clearNotice, login } from '../features/auth/authSlice';
 import {
@@ -137,6 +138,7 @@ export function LoginScreen({ navigation }: AuthScreenProps<'Login'>) {
         loading={submitting}
         testID="login-submit"
       />
+      <SlowServerNote active={submitting} />
 
       <GoogleSignInSection policyNote />
 

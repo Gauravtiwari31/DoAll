@@ -17,7 +17,7 @@ import {
   useConfirm,
   useToast,
 } from '../components/ui';
-import { APP_VERSION } from '../config';
+import { APP_VERSION, SUPPORT_EMAIL } from '../config';
 import { logout } from '../features/auth/authSlice';
 import {
   setThemeMode,
@@ -31,6 +31,7 @@ import { useNow } from '../hooks/useNow';
 import { useOpenPrivacyPolicy } from '../hooks/useOpenPrivacyPolicy';
 import { AppScreenProps } from '../navigation/types';
 import { exportData } from '../services/exportData';
+import { feedback } from '../services/feedback';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { palette, useTheme } from '../theme';
 
@@ -127,6 +128,20 @@ export function ProfileScreen({ navigation }: AppScreenProps<'Profile'>) {
       setExporting(false);
     }
   };
+
+  const onSendFeedback = () =>
+    feedback
+      .email()
+      .catch(() =>
+        toast({ message: `No email app found. Write to ${SUPPORT_EMAIL}` }),
+      );
+
+  const onPlayFeedback = () =>
+    feedback
+      .openPlayStore()
+      .catch(() =>
+        toast({ message: "Couldn't open Google Play", tone: 'error' }),
+      );
 
   // Logging out empties this phone's copy, so unsynced changes would be lost.
   const onLogout = async () => {
@@ -287,6 +302,33 @@ export function ProfileScreen({ navigation }: AppScreenProps<'Profile'>) {
           onPress={() => navigation.navigate('Reminders')}
           testID="profile-reminders"
         />
+
+        <SectionLabel style={styles.section}>Help & feedback</SectionLabel>
+        <AppText color="textMuted" style={styles.signIn}>
+          Found a bug or have an idea? Tell us. The email notes your DoAll
+          version, Android version and phone model, to help track problems
+          down.
+        </AppText>
+        <View style={styles.actions}>
+          <Button
+            title="Send feedback"
+            icon="mail"
+            iconPosition="left"
+            variant="outline"
+            size="md"
+            onPress={onSendFeedback}
+            testID="profile-send-feedback"
+          />
+          <Button
+            title="Feedback on Google Play"
+            icon="sparkle"
+            iconPosition="left"
+            variant="outline"
+            size="md"
+            onPress={onPlayFeedback}
+            testID="profile-play-feedback"
+          />
+        </View>
 
         <SectionLabel style={styles.section}>Housekeeping</SectionLabel>
         <View style={styles.actions}>

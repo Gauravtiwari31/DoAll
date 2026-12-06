@@ -44,6 +44,19 @@ export const ACCOUNT_DELETION_URL = `${SITE_URL}/account/delete`;
 export const GOOGLE_WEB_CLIENT_ID: string | null =
   BUILD_GOOGLE_CLIENT_ID?.trim() || null;
 
+/**
+ * Where "Send feedback" emails go: the developer contact given on the Google
+ * Play listing and in the privacy policy (CONTACT_EMAIL in the backend's
+ * legal.constants.ts).
+ */
+export const SUPPORT_EMAIL = 'gauravt9431@gmail.com';
+
+/**
+ * DoAll's application ID on Google Play (applicationId in
+ * android/app/build.gradle), for links to its store page.
+ */
+export const PLAY_STORE_ID = 'io.github.gauravtiwari31.doallapp';
+
 /** Where crash reports go; null in builds without one (no crash reporting). */
 export const SENTRY_DSN: string | null = BUILD_SENTRY_DSN?.trim() || null;
 

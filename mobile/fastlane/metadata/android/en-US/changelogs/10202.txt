@@ -1,0 +1,2 @@
+• New: Profile → Help & feedback. Send us feedback by email (the app version and phone model are added for you), or leave feedback on Google Play.
+• Signing in or creating an account now tells you when DoAll's server is still waking up, instead of looking stuck.
