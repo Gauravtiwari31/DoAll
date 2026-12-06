@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
+import { getStorageToken, ThrottlerStorageService } from '@nestjs/throttler';
 import {
   GetTokenOptions,
   LoginTicket,
@@ -97,6 +98,13 @@ describe('DoAll API (e2e)', () => {
     await app.init();
     http = app.getHttpServer();
     await app.get<Connection>(getConnectionToken()).dropDatabase();
+  });
+
+  // The suite signs up and logs in far more often than one person could in a
+  // minute, so each test starts with fresh rate limits. (Shutting the storage
+  // down just clears its counters; it starts again on the next request.)
+  beforeEach(() => {
+    app.get<ThrottlerStorageService>(getStorageToken()).onApplicationShutdown();
   });
 
   afterAll(async () => {
